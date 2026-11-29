@@ -13,15 +13,58 @@ result = load_dotenv()
 app = Flask(__name__)
 CORS(app) # 相当于给所有网页发一张通行证
 
-# 抽离出公共的数据库连接函数
+# 在文件顶部加上 db_name 的环境变量读取
+DB_NAME = os.environ.get('DB_NAME', 'test_db')
+
 def get_db_connection():
-    return pymysql.connect(
+    """
+    获取数据库连接。
+    如果数据库或数据表不存在，则自动创建。
+    """
+    # 1. 先连接到 MySQL 服务器（不指定具体数据库），用于检测和创建数据库
+    try:
+        init_conn = pymysql.connect(
+            host=os.environ.get('DB_HOST', '127.0.0.1'),
+            user=os.environ.get('DB_USER', 'root'),
+            password=os.environ.get('DB_PASSWORD', '')
+        )
+        init_cursor = init_conn.cursor()
+        
+        # 创建数据库（如果不存在）并指定字符集
+        init_cursor.execute(f"CREATE DATABASE IF NOT EXISTS {DB_NAME} DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;")
+        init_conn.commit()
+        init_cursor.close()
+        init_conn.close()
+    except Exception as e:
+        print(f"⚠️ 数据库初始化失败（请检查 MySQL 服务或账号密码）: {e}")
+        raise e # 抛出异常，阻止后续操作
+
+    # 2. 连接到具体的数据库，用于检测和创建数据表
+    connection = pymysql.connect(
         host=os.environ.get('DB_HOST', '127.0.0.1'),
         user=os.environ.get('DB_USER', 'root'),
-        password=os.environ.get('DB_PASSWORD',''),
-        database=os.environ.get('DB_NAME', 'test_db'),
-        client_flag=CLIENT.FOUND_ROWS  # 让 rowcount 返回"匹配行数"而不是"改变行数"
+        password=os.environ.get('DB_PASSWORD', ''),
+        database=DB_NAME
     )
+    cursor = connection.cursor()
+    
+    # 3. 自动创建数据表（如果不存在）
+    create_table_sql = """
+    CREATE TABLE IF NOT EXISTS time_records (
+        id INT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID，自动递增',
+        sleep_hours FLOAT NOT NULL DEFAULT 0 COMMENT '睡眠时长(小时)',
+        study_hours FLOAT NOT NULL DEFAULT 0 COMMENT '学习时长(小时)',
+        fun_hours FLOAT NOT NULL DEFAULT 0 COMMENT '娱乐时长(小时)',
+        sport_hours FLOAT NOT NULL DEFAULT 0 COMMENT '运动时长(小时)',
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间'
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='每日时间记录表';
+    """
+    cursor.execute(create_table_sql)
+    connection.commit()
+    cursor.close()
+    
+    # 4. 返回已经准备好表和库的连接对象
+    return connection
 
 # 渲染前端页面的路由
 @app.route('/')

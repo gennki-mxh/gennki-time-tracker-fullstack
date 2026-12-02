@@ -44,7 +44,8 @@ def get_db_connection():
         host=os.environ.get('DB_HOST', '127.0.0.1'),
         user=os.environ.get('DB_USER', 'root'),
         password=os.environ.get('DB_PASSWORD', ''),
-        database=DB_NAME
+        database=DB_NAME,
+        client_flag=CLIENT.CAPABILITIES | CLIENT.FOUND_ROWS
     )
     cursor = connection.cursor()
     

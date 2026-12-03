@@ -80,11 +80,23 @@ def add_time_record():
     if not isinstance(data, dict):
         return jsonify({"status":"error", "msg":"请求体必须是 JSON 对象"}), 400
 
+    # 检查是否缺少字段
     required = ('sleep', 'study', 'fun', 'sport')
     missing = [k for k in required if k not in data]
     if missing:
         return jsonify({"status":"error", "msg": f"缺少字段：{', '.join(missing)}"}), 400
 
+    # 类型校验
+    for k in required:
+        v = data[k]
+    # 必须先排除 bool：Python 里 True 是 int 的子类，isinstance(True, int) 为 True
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            return jsonify({
+                "status": "error",
+                "msg": f"字段 {k} 必须是数字",
+            }), 400
+
+    # 数据解包
     sleep_h = data['sleep']
     study_h = data['study']
     fun_h = data['fun']

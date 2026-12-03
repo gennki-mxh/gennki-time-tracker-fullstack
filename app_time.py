@@ -22,22 +22,25 @@ def get_db_connection():
     如果数据库或数据表不存在，则自动创建。
     """
     # 1. 先连接到 MySQL 服务器（不指定具体数据库），用于检测和创建数据库
+    init_conn = None
     try:
         init_conn = pymysql.connect(
             host=os.environ.get('DB_HOST', '127.0.0.1'),
             user=os.environ.get('DB_USER', 'root'),
             password=os.environ.get('DB_PASSWORD', '')
         )
-        init_cursor = init_conn.cursor()
-        
-        # 创建数据库（如果不存在）并指定字符集
-        init_cursor.execute(f"CREATE DATABASE IF NOT EXISTS {DB_NAME} DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;")
+        with init_conn.cursor() as init_cursor:
+            init_cursor.execute(
+                f"CREATE DATABASE IF NOT EXISTS {DB_NAME} "
+                "DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+            )
         init_conn.commit()
-        init_cursor.close()
-        init_conn.close()
     except Exception as e:
         print(f"⚠️ 数据库初始化失败（请检查 MySQL 服务或账号密码）: {e}")
-        raise e # 抛出异常，阻止后续操作
+        raise
+    finally:
+        if init_conn is not None:
+            init_conn.close()
 
     # 2. 连接到具体的数据库，用于检测和创建数据表
     connection = pymysql.connect(
@@ -47,9 +50,7 @@ def get_db_connection():
         database=DB_NAME,
         client_flag=CLIENT.CAPABILITIES | CLIENT.FOUND_ROWS
     )
-    cursor = connection.cursor()
-    
-    # 3. 自动创建数据表（如果不存在）
+
     create_table_sql = """
     CREATE TABLE IF NOT EXISTS time_records (
         id INT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID，自动递增',
@@ -60,12 +61,17 @@ def get_db_connection():
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP COMMENT '记录创建时间'
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='每日时间记录表';
     """
-    cursor.execute(create_table_sql)
-    connection.commit()
-    cursor.close()
-    
-    # 4. 返回已经准备好表和库的连接对象
+
+    try:
+        with connection.cursor() as cursor:
+            cursor.execute(create_table_sql)
+        connection.commit()
+    except Exception:
+        connection.close()
+        raise
+
     return connection
+
 
 # 渲染前端页面的路由
 @app.route('/')
@@ -78,18 +84,17 @@ def add_time_record():
     # 获取前端发来的 JSON 数据
     data = request.get_json(silent=True)
     if not isinstance(data, dict):
-        return jsonify({"status":"error", "msg":"请求体必须是 JSON 对象"}), 400
+        return jsonify({"status": "error", "msg": "请求体必须是 JSON 对象"}), 400
 
     # 检查是否缺少字段
     required = ('sleep', 'study', 'fun', 'sport')
     missing = [k for k in required if k not in data]
     if missing:
-        return jsonify({"status":"error", "msg": f"缺少字段：{', '.join(missing)}"}), 400
+        return jsonify({"status": "error", "msg": f"缺少字段：{', '.join(missing)}"}), 400
 
-    # 类型校验
+    # 类型校验：bool 必须先排除（True 是 int 的子类）
     for k in required:
         v = data[k]
-    # 必须先排除 bool：Python 里 True 是 int 的子类，isinstance(True, int) 为 True
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             return jsonify({
                 "status": "error",
@@ -102,54 +107,56 @@ def add_time_record():
     fun_h = data['fun']
     sport_h = data['sport']
 
-    # 数据校验逻辑
+    # 数值校验
     if sleep_h < 0 or study_h < 0 or fun_h < 0 or sport_h < 0:
         return jsonify({"status": "error", "msg": "时间不能为负数！"}), 400
 
     # 实例化“每日记录”类
     try:
-        今天的记录 = 每日记录(睡眠 = sleep_h, 学习=study_h, 娱乐=fun_h, 运动= sport_h)
+        今天的记录 = 每日记录(睡眠=sleep_h, 学习=study_h, 娱乐=fun_h, 运动=sport_h)
     except Exception as e:
         return jsonify({"status": "error", "msg": f"数据实例化失败: {str(e)}"}), 400
 
-    # 利用类里 `__post_init__` 自动计算出的剩余时间来做二次校验
+    # 利用 __post_init__ 算出的剩余时间做二次校验
     if 今天的记录.剩余时间 < 0:
         return jsonify({"status": "error", "msg": f" {今天的记录.总时间} 超过24小时了!"}), 400
 
+    connection = None
     try:
         connection = get_db_connection()
-        cursor = connection.cursor()
-
-        # 执行插入语句
-        sql = "INSERT INTO time_records (sleep_hours, study_hours, fun_hours, sport_hours) VALUES (%s, %s, %s, %s)"
-
-        # 插入数据库时，使用对象里的属性
-        cursor.execute(sql, (今天的记录.睡眠, 今天的记录.学习, 今天的记录.娱乐, 今天的记录.运动))
-        
-        # 提交事务（没有这一句，数据存不进数据库）
+        with connection.cursor() as cursor:
+            sql = ("INSERT INTO time_records "
+                   "(sleep_hours, study_hours, fun_hours, sport_hours) "
+                   "VALUES (%s, %s, %s, %s)")
+            cursor.execute(sql, (
+                今天的记录.睡眠, 今天的记录.学习,
+                今天的记录.娱乐, 今天的记录.运动,
+            ))
         connection.commit()
-        connection.close()
-
-        # 调用分析函数
-        分析列表 = 智能分析(今天的记录)
-        综合评价 = 综合评估(今天的记录)
-        能量检查 = 能量守恒检查(今天的记录.剩余时间)
-
-        return jsonify({
-            "status": "success",
-            "msg": "时间数据已成功存入数据库！",
-            "analysis":{
-                "date": 今天的记录.日期,
-                "total_hours": 今天的记录.总时间,
-                "remaining_hours": 今天的记录.剩余时间,
-                "smart_analysis": 分析列表,  # 刚才的列表
-                "overall_evaluation": 综合评价,  # 综合评估
-                "energy_conservation": 能量检查  # 能量守恒
-            }
-        })
-
     except Exception as e:
-        return jsonify({"status": "error", "msg": f"数据库报错了: {str(e)}"}), 500
+        app.logger.exception("写入 time_records 失败")
+        return jsonify({"status": "error", "msg": f"数据库操作失败: {str(e)}"}), 500
+    finally:
+        if connection is not None:
+            connection.close()
+
+    # 分析不碰数据库，放在 try 外面，出错就是分析出错
+    分析列表 = 智能分析(今天的记录)
+    综合评价 = 综合评估(今天的记录)
+    能量检查 = 能量守恒检查(今天的记录.剩余时间)
+
+    return jsonify({
+        "status": "success",
+        "msg": "时间数据已成功存入数据库！",
+        "analysis": {
+            "date": 今天的记录.日期,
+            "total_hours": 今天的记录.总时间,
+            "remaining_hours": 今天的记录.剩余时间,
+            "smart_analysis": 分析列表,
+            "overall_evaluation": 综合评价,
+            "energy_conservation": 能量检查,
+        }
+    })
 
 # 2. 新增 GET 接口：获取所有时间记录
 @app.route('/api/time', methods=['GET'])

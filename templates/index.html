@@ -130,7 +130,11 @@
                     alert("出错了：" + result.msg);
                 }
             } catch (error) {
-                alert("网络请求失败，请检查后端是否运行。");
+                if (error instanceof TypeError) {
+                    alert("网络请求失败，请检查后端是否运行。")
+                } else {
+                    alert("前端错误：" + error.message);
+                }               
             }
         }
     </script>

@@ -51,6 +51,7 @@ def get_db_connection():
         client_flag=CLIENT.CAPABILITIES | CLIENT.FOUND_ROWS
     )
 
+    # 3. 自动创建数据表（如果不存在）
     create_table_sql = """
     CREATE TABLE IF NOT EXISTS time_records (
         id INT AUTO_INCREMENT PRIMARY KEY COMMENT '主键ID，自动递增',
@@ -70,8 +71,8 @@ def get_db_connection():
         connection.close()
         raise
 
+    # 4. 返回已经准备好表和库的连接对象
     return connection
-
 
 # 渲染前端页面的路由
 @app.route('/')
@@ -121,6 +122,7 @@ def add_time_record():
     if 今天的记录.剩余时间 < 0:
         return jsonify({"status": "error", "msg": f" {今天的记录.总时间} 超过24小时了!"}), 400
 
+    # 数据写入数据库
     connection = None
     try:
         connection = get_db_connection()

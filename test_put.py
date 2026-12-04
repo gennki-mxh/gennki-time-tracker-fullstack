@@ -5,7 +5,6 @@ import urllib.request
 
 BASE = "http://127.0.0.1:5000/api/time"
 
-
 def call(method, url, payload=None):
     body = json.dumps(payload).encode() if payload is not None else None
     req = urllib.request.Request(
@@ -17,7 +16,6 @@ def call(method, url, payload=None):
             return r.status, json.loads(r.read().decode())
     except urllib.error.HTTPError as e:
         return e.code, json.loads(e.read().decode())
-
 
 def main():
     status, data = call("GET", BASE)
@@ -49,7 +47,6 @@ def main():
 
     print("D. 把 B 改的值改回去，不污染数据")
     print("   ", call("PUT", f"{BASE}/{rid}", same))
-
 
 if __name__ == "__main__":
     main()

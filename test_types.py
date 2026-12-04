@@ -4,7 +4,6 @@ import urllib.request
 
 URL = "http://127.0.0.1:5000/api/time"
 
-
 def post(payload):
     req = urllib.request.Request(
         URL,
@@ -17,7 +16,6 @@ def post(payload):
             return r.status, r.read().decode()
     except urllib.error.HTTPError as e:     # 4xx / 5xx 走这里
         return e.code, e.read().decode()
-
 
 cases = [
     {"sleep": "abc", "study": 1, "fun": 1, "sport": 1},   # 字符串

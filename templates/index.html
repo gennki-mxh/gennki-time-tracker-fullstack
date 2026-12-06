@@ -95,13 +95,33 @@
             };
 
             try {
-                // 2. 发送 POST 请求到你的 Flask API
-                const response = await fetch('/api/time', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(data)
-                });
+                let response;
+                try {
+                    // 2. 发送 POST 请求到你的 Flask API
+                    response = await fetch('/api/time', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(data)
+                    });
+                } catch(error){
+                    // 只有 fetch 失败才会到这里 —— 网络层
+                    console.error(error);
+                    alert(
+                        error instanceof TypeError
+                        ? '网络请求失败，请检查网络或后端是否运行。'
+                        : '页面出错了，请刷新重试。'
+                    );
+                    return;
+                }
 
+                // HTTP 层：读取后端的msg，不要自己重新判断
+                if (!response.ok) {
+                    const result = await response.json().catch(() => ({}));
+                    alert(result.msg || `请求失败 (${response.status})`);
+                    return;
+                }
+
+                // 解析层：能走到这里说明是合法 JSON
                 const result = await response.json();
 
                 if (result.status === 'success') {
@@ -127,14 +147,12 @@
                     // 显示结果卡片
                     document.getElementById('result-card').style.display = 'block';
                 } else {
-                    alert("出错了：" + result.msg);
+                    alert('出错了：' + result.msg);
                 }
             } catch (error) {
-                if (error instanceof TypeError) {
-                    alert("网络请求失败，请检查后端是否运行。")
-                } else {
-                    alert("前端错误：" + error.message);
-                }               
+                // 走到这里的是代码错误（ReferenceError 等），不该给用户看原文
+                console.error(error);  // 开发期靠这个定位
+                alert('页面出错了，请刷新重试。');
             }
         }
     </script>

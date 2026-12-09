@@ -52,7 +52,9 @@ time-tracker-fullstack/
 ├── app_time.py            # Flask 主入口 (API路由)
 ├── models.py              # 数据模型类 (每日记录)
 ├── config.py              # 阈值配置类
-├── test_api.py            # 接口测试脚本
+├── test_api.py            # 接口测试脚本 (POST全边界)
+├── test_models.py         # 单元测试脚本
+├── test_put.py            # 接口测试脚本 (验证PUT语义)
 ├── .env.example           # 环境变量示例
 ├── .gitignore
 ├── requirements.txt

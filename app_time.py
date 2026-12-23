@@ -133,7 +133,7 @@ def add_time_record():
         能量检查 = 能量守恒检查(今天的记录.剩余时间)
     except Exception:
         app.logger.exception('分析失败')
-        分析列表, 综合评价, 能量检查 = [], '分析暂不可用', ''
+        分析列表, 综合评价, 能量检查 = [], '数据已保存，分析暂不可用，请勿重复提交', ''
 
     return jsonify({
         "status": "success",

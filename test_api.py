@@ -22,6 +22,8 @@ cases = [
     ("字符串", {"sleep": "abc", "study": 1, "fun": 1, "sport": 1}, 400),
     ("None/null", {"sleep": None, "study": 1, "fun": 1, "sport": 1}, 400),
     ("bool", {"sleep": True, "study": 1, "fun": 1, "sport": 1}, 400),
+    ("nan", {"sleep": float('nan'), "study": 1, "fun": 1, "sport": 1}, 400),
+    ("inf", {"sleep": float('inf'), "study": 1, "fun": 1, "sport": 1}, 400),
     ("缺字段", {"sleep": 1, "study": 1, "fun": 1}, 400),
     ("负数", {"sleep": -1, "study": 99, "fun": 99, "sport": 99}, 400),
     ("空表单", {"sleep": 0, "study": 0, "fun": 0, "sport": 0}, 400),

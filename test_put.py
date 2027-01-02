@@ -2,11 +2,12 @@
 import json
 import urllib.error
 import urllib.request
+from typing import Any
 
 BASE = "http://127.0.0.1:5000/api/time"
 
-
-def call(method, url, payload=None, show_body=True):
+# 成功返回响应 JSON 字典；解析失败时返回 {"raw": 原始文本}
+def call(method, url, payload=None, show_body=True)  -> tuple[int, dict[str, Any]]:
     body = json.dumps(payload, ensure_ascii=False).encode("utf-8") if payload is not None else None
     req = urllib.request.Request(
         url,
@@ -32,7 +33,6 @@ def call(method, url, payload=None, show_body=True):
             data = {"raw": raw}
         return e.code, data
 
-
 def show_result(name, expected, status, data):
     actual_status = data.get("status")
     msg = data.get("msg", "")
@@ -40,7 +40,6 @@ def show_result(name, expected, status, data):
     print(f"{name} 结果: HTTP {status}, status={actual_status}, msg={msg}")
     print(f"{name} 判定: {'OK' if ok else 'FAIL'}（预期 HTTP {expected}）")
     return ok
-
 
 def make_safe_diff(same):
     """找一个不会破坏合法范围、且与 same 不同的值。"""
@@ -58,7 +57,6 @@ def make_safe_diff(same):
         return diff
     raise RuntimeError("找不到安全的 diff 值，请检查数据库记录是否已经贴近边界")
 
-
 def find_record(record_id):
     status, data = call("GET", BASE, show_body=False)
     if status != 200:
@@ -67,7 +65,6 @@ def find_record(record_id):
         if row.get("id") == record_id:
             return row
     return None
-
 
 def main():
     print("=== 0. 获取最新记录 ===")
@@ -129,7 +126,6 @@ def main():
     for name, ok in results:
         print(f"{'OK  ' if ok else 'FAIL'} {name}")
     print(f"通过 {sum(1 for _, ok in results if ok)}/{len(results)}")
-
 
 if __name__ == "__main__":
     main()
